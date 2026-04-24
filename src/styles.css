@@ -27,6 +27,7 @@ a { color: inherit; }
 .inline-button { display: inline-grid; place-items: center; text-decoration: none; }
 .top-hud { position: absolute; top: calc(14px + env(safe-area-inset-top)); left: 14px; right: 14px; display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; z-index: 2; }
 .gps-badge, .place-chip { max-width: 65%; border-radius: 8px; background: rgba(0, 0, 0, 0.62); color: #fff; padding: 8px 10px; font-size: 0.82rem; font-weight: 800; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.geo-retry-chip { border: 1px solid rgba(255, 255, 255, 0.18); min-height: 36px; }
 .gps-badge.good { color: #86efac; }
 .gps-badge.ok { color: #fde68a; }
 .gps-badge.poor, .gps-badge.none { color: #fca5a5; }

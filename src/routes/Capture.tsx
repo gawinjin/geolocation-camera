@@ -6,7 +6,7 @@ import { downloadBlob } from '../lib/download';
 import { injectGpsExif } from '../lib/exif';
 import { captureFilename } from '../lib/format';
 import { reverseGeocode } from '../lib/geocode';
-import { watchGeo } from '../lib/geo';
+import { geoErrorMessage, watchGeo } from '../lib/geo';
 import { canvasToJpeg, createThumbnail } from '../lib/image';
 import { uuidV7 } from '../lib/id';
 import { cameraErrorMessage, getPermissionSnapshot } from '../lib/permissions';
@@ -26,6 +26,7 @@ export default function Capture() {
   const [cameraError, setCameraError] = useState<string | null>(null);
   const [permissions, setPermissions] = useState<PermissionSnapshot>({ camera: 'unknown', geolocation: 'unknown' });
   const [lastDownload, setLastDownload] = useState<{ blob: Blob; filename: string } | null>(null);
+  const [geoRetry, setGeoRetry] = useState(0);
   const geocodeKey = geo && geo.accuracyMeters < 50 ? `${geo.lat.toFixed(4)},${geo.lng.toFixed(4)}` : null;
 
   const refreshPermissions = useCallback(async () => {
@@ -48,6 +49,12 @@ export default function Capture() {
     }
   }, [refreshPermissions]);
 
+  const retryGeo = useCallback(() => {
+    setGeoError(null);
+    setGeoRetry((value) => value + 1);
+    void refreshPermissions();
+  }, [refreshPermissions]);
+
   useEffect(() => {
     void refreshPermissions();
   }, [refreshPermissions]);
@@ -60,12 +67,13 @@ export default function Capture() {
         setGeoError(null);
       },
       (error) => {
-        setGeoError(error.message);
+        if ('code' in error && error.code === error.PERMISSION_DENIED) setGeo(null);
+        setGeoError(geoErrorMessage(error));
         void refreshPermissions();
       }
     );
     return stopWatching;
-  }, [refreshPermissions, started]);
+  }, [geoRetry, refreshPermissions, started]);
 
   useEffect(() => {
     if (!geocodeKey) {
@@ -81,11 +89,16 @@ export default function Capture() {
 
   useEffect(() => {
     const onVisibilityChange = () => {
-      if (document.visibilityState === 'visible' && started && !streamIsLive(streamRef.current)) void start();
+      if (document.visibilityState !== 'visible' || !started) return;
+      if (!streamIsLive(streamRef.current)) {
+        void start();
+      } else {
+        retryGeo();
+      }
     };
     document.addEventListener('visibilitychange', onVisibilityChange);
     return () => document.removeEventListener('visibilitychange', onVisibilityChange);
-  }, [start, started]);
+  }, [retryGeo, start, started]);
 
   useEffect(() => () => stopCamera(streamRef.current), []);
 
@@ -124,7 +137,11 @@ export default function Capture() {
         <>
           <div className="top-hud">
             <GpsBadge geo={geo} />
-            {placeName ? <span className="place-chip">{placeName}</span> : geoError ? <span className="place-chip muted">{geoError}</span> : null}
+            {placeName ? (
+              <span className="place-chip">{placeName}</span>
+            ) : geoError ? (
+              <button className="place-chip muted geo-retry-chip" type="button" onClick={retryGeo} title={geoError}>Retry GPS</button>
+            ) : null}
           </div>
           {cameraError && (
             <div className="floating-error">
