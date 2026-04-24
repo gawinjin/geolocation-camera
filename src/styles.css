@@ -31,6 +31,8 @@ a { color: inherit; }
 .gps-badge.good { color: #86efac; }
 .gps-badge.ok { color: #fde68a; }
 .gps-badge.poor, .gps-badge.none { color: #fca5a5; }
+.gps-help-panel { position: absolute; top: calc(62px + env(safe-area-inset-top)); left: 14px; right: 14px; z-index: 2; display: grid; gap: 5px; max-height: 30dvh; overflow: auto; border-radius: 8px; border: 1px solid rgba(248, 113, 113, 0.45); background: rgba(17, 24, 39, 0.86); color: #f8fafc; padding: 10px 12px; font-size: 0.78rem; line-height: 1.3; }
+.gps-help-panel strong { color: #fecaca; font-size: 0.86rem; }
 .floating-error { position: absolute; top: calc(66px + env(safe-area-inset-top)); left: 14px; right: 14px; z-index: 3; display: flex; align-items: center; justify-content: space-between; gap: 12px; }
 .floating-error button { border: 0; border-radius: 6px; min-height: 34px; padding: 0 12px; font-weight: 800; }
 .capture-controls { position: absolute; left: 14px; right: 14px; bottom: calc(18px + env(safe-area-inset-bottom)); z-index: 2; display: grid; gap: 14px; }
@@ -62,6 +64,6 @@ a { color: inherit; }
 .settings-section h2 { margin: 0; font-size: 1.05rem; }
 @media (min-width: 760px) {
   .page { padding: 32px max(32px, calc((100vw - 980px) / 2)); }
-  .capture-controls, .top-hud, .floating-error { left: max(18px, calc((100vw - 720px) / 2)); right: max(18px, calc((100vw - 720px) / 2)); }
+  .capture-controls, .top-hud, .floating-error, .gps-help-panel { left: max(18px, calc((100vw - 720px) / 2)); right: max(18px, calc((100vw - 720px) / 2)); }
   .gallery-grid { grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); }
 }

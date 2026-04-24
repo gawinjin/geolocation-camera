@@ -10,6 +10,7 @@ It runs as a static website. Open it on a phone, tap **Start camera**, take a ph
 - Adds a visual watermark with local time, GPS coordinates, accuracy, place name, and the note typed before capture when available.
 - Writes GPS EXIF metadata into captured JPEGs when a GPS fix exists.
 - Allows capture without GPS, so the camera still works when location is denied or unavailable.
+- Shows phone-specific recovery guidance when the browser reports that Location is blocked.
 - Stores captures locally in IndexedDB for gallery/detail viewing.
 - Auto-downloads each captured JPEG and keeps a manual download fallback.
 - Burns the note typed before shutter into the downloaded photo, while later note edits stay local to the gallery/detail record.
@@ -22,6 +23,8 @@ This app is intended for modern mobile browsers:
 - Android Chrome
 
 Camera access on phones requires HTTPS. A Vercel deployment works. Plain LAN HTTP usually will not allow camera access on mobile, even if the page loads.
+
+If the app shows `Location blocked`, the browser or OS is still denying geolocation. Allow Location for both the browser app and the site, then return to GeoCam and tap `Retry GPS`.
 
 Local desktop testing is useful for build and route checks, but it does not prove camera, GPS, download, or EXIF behavior on phones.
 

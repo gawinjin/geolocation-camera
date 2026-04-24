@@ -161,6 +161,14 @@ export default function Capture() {
               <button className="place-chip muted geo-retry-chip" type="button" onClick={startGps} disabled={geoRequesting}>{geoRequesting ? 'Starting GPS...' : 'Start GPS'}</button>
             ) : null}
           </div>
+          {geoError === 'Location blocked' && (
+            <div className="gps-help-panel">
+              <strong>Location is blocked for this site.</strong>
+              <span>Allow Location for this browser app and this website, then return here and tap Retry GPS.</span>
+              <span>iPhone: Settings &gt; Privacy &amp; Security &gt; Location Services &gt; Safari Websites, and the site Location setting must be Allow.</span>
+              <span>Android Chrome: lock icon or site settings &gt; Permissions &gt; Location &gt; Allow.</span>
+            </div>
+          )}
           {cameraError && (
             <div className="floating-error">
               <span>{cameraError}</span>
