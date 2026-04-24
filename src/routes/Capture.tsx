@@ -1,0 +1,151 @@
+import { useCallback, useEffect, useRef, useState } from 'react';
+import GpsBadge from '../components/GpsBadge';
+import PermissionGate from '../components/PermissionGate';
+import { captureFrame, startCamera, stopCamera, streamIsLive } from '../lib/camera';
+import { downloadBlob } from '../lib/download';
+import { injectGpsExif } from '../lib/exif';
+import { captureFilename } from '../lib/format';
+import { reverseGeocode } from '../lib/geocode';
+import { watchGeo } from '../lib/geo';
+import { canvasToJpeg, createThumbnail } from '../lib/image';
+import { uuidV7 } from '../lib/id';
+import { cameraErrorMessage, getPermissionSnapshot } from '../lib/permissions';
+import { saveCapture } from '../lib/storage';
+import { drawWatermark } from '../lib/watermark';
+import type { GeoFix, PermissionSnapshot } from '../types';
+
+export default function Capture() {
+  const videoRef = useRef<HTMLVideoElement>(null);
+  const streamRef = useRef<MediaStream | null>(null);
+  const [started, setStarted] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [note, setNote] = useState('');
+  const [geo, setGeo] = useState<GeoFix | null>(null);
+  const [geoError, setGeoError] = useState<string | null>(null);
+  const [placeName, setPlaceName] = useState<string | null>(null);
+  const [cameraError, setCameraError] = useState<string | null>(null);
+  const [permissions, setPermissions] = useState<PermissionSnapshot>({ camera: 'unknown', geolocation: 'unknown' });
+  const [lastDownload, setLastDownload] = useState<{ blob: Blob; filename: string } | null>(null);
+  const geocodeKey = geo && geo.accuracyMeters < 50 ? `${geo.lat.toFixed(4)},${geo.lng.toFixed(4)}` : null;
+
+  const refreshPermissions = useCallback(async () => {
+    setPermissions(await getPermissionSnapshot());
+  }, []);
+
+  const start = useCallback(async () => {
+    setCameraError(null);
+    await refreshPermissions();
+    try {
+      if (!videoRef.current) throw new Error('Camera preview is not ready.');
+      stopCamera(streamRef.current);
+      streamRef.current = await startCamera(videoRef.current);
+      setStarted(true);
+      await refreshPermissions();
+    } catch (error) {
+      setStarted(false);
+      setCameraError(cameraErrorMessage(error));
+      await refreshPermissions();
+    }
+  }, [refreshPermissions]);
+
+  useEffect(() => {
+    void refreshPermissions();
+  }, [refreshPermissions]);
+
+  useEffect(() => {
+    if (!started) return;
+    const stopWatching = watchGeo(
+      (fix) => {
+        setGeo(fix);
+        setGeoError(null);
+      },
+      (error) => {
+        setGeoError(error.message);
+        void refreshPermissions();
+      }
+    );
+    return stopWatching;
+  }, [refreshPermissions, started]);
+
+  useEffect(() => {
+    if (!geocodeKey) {
+      setPlaceName(null);
+      return;
+    }
+    const [lat, lng] = geocodeKey.split(',').map(Number);
+    const timer = window.setTimeout(() => {
+      void reverseGeocode(lat, lng).then((name) => setPlaceName(name));
+    }, 2000);
+    return () => window.clearTimeout(timer);
+  }, [geocodeKey]);
+
+  useEffect(() => {
+    const onVisibilityChange = () => {
+      if (document.visibilityState === 'visible' && started && !streamIsLive(streamRef.current)) void start();
+    };
+    document.addEventListener('visibilitychange', onVisibilityChange);
+    return () => document.removeEventListener('visibilitychange', onVisibilityChange);
+  }, [start, started]);
+
+  useEffect(() => () => stopCamera(streamRef.current), []);
+
+  async function handleShutter() {
+    if (busy) return;
+    setBusy(true);
+    setCameraError(null);
+    try {
+      if (!videoRef.current) throw new Error('Camera preview is not ready.');
+      const timestamp = Date.now();
+      const canvas = captureFrame(videoRef.current);
+      drawWatermark(canvas, timestamp, geo, placeName);
+      const watermarked = await canvasToJpeg(canvas, 0.92);
+      const image = geo ? await injectGpsExif(watermarked, geo) : watermarked;
+      const thumbnail = await createThumbnail(canvas);
+      const filename = captureFilename(timestamp);
+      await saveCapture({ id: uuidV7(), createdAt: timestamp, image, thumbnail, geo, placeName, note, schemaVersion: 1 });
+      downloadBlob(image, filename);
+      setLastDownload({ blob: image, filename });
+      setNote('');
+    } catch (error) {
+      setCameraError(error instanceof Error ? error.message : 'Photo capture failed.');
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <section className={`capture-screen ${started ? 'active' : 'waiting'}`}>
+      <video ref={videoRef} className="camera-video" playsInline muted aria-label="Live camera preview" />
+      {!started ? (
+        <div className="start-overlay">
+          <PermissionGate permissions={permissions} error={cameraError} onRetry={start} />
+        </div>
+      ) : (
+        <>
+          <div className="top-hud">
+            <GpsBadge geo={geo} />
+            {placeName ? <span className="place-chip">{placeName}</span> : geoError ? <span className="place-chip muted">{geoError}</span> : null}
+          </div>
+          {cameraError && (
+            <div className="floating-error">
+              <span>{cameraError}</span>
+              <button type="button" onClick={start}>Retry</button>
+            </div>
+          )}
+          <div className="capture-controls">
+            <textarea aria-label="Optional note" placeholder="Note (optional)" value={note} maxLength={300} onChange={(event) => setNote(event.target.value)} />
+            <div className="shutter-row">
+              {lastDownload ? (
+                <button className="secondary-button" type="button" onClick={() => downloadBlob(lastDownload.blob, lastDownload.filename)}>Download</button>
+              ) : (
+                <span className="button-spacer" />
+              )}
+              <button className="shutter-button" type="button" onClick={handleShutter} disabled={busy} aria-label="Take photo"><span>{busy ? '...' : ''}</span></button>
+              <span className="button-spacer" />
+            </div>
+          </div>
+        </>
+      )}
+    </section>
+  );
+}

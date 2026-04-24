@@ -1,0 +1,16 @@
+node_modules/
+dist/
+
+*.log
+*.tsbuildinfo
+vite.config.js
+vite.config.d.ts
+
+.chrome-*/
+smoke-*.html
+smoke-*.png
+
+NEXT_AGENT_INSTRUCTIONS.md
+RESUME.md
+SCAFFOLDING.md
+WORKLOG.md
