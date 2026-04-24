@@ -6,7 +6,7 @@ import { downloadBlob } from '../lib/download';
 import { injectGpsExif } from '../lib/exif';
 import { captureFilename } from '../lib/format';
 import { reverseGeocode } from '../lib/geocode';
-import { geoErrorMessage, watchGeo } from '../lib/geo';
+import { geoErrorMessage, getCurrentGeo, isGeoPermissionDenied, watchGeo } from '../lib/geo';
 import { canvasToJpeg, createThumbnail } from '../lib/image';
 import { uuidV7 } from '../lib/id';
 import { cameraErrorMessage, getPermissionSnapshot } from '../lib/permissions';
@@ -26,15 +26,38 @@ export default function Capture() {
   const [cameraError, setCameraError] = useState<string | null>(null);
   const [permissions, setPermissions] = useState<PermissionSnapshot>({ camera: 'unknown', geolocation: 'unknown' });
   const [lastDownload, setLastDownload] = useState<{ blob: Blob; filename: string } | null>(null);
-  const [geoRetry, setGeoRetry] = useState(0);
+  const [geoRequesting, setGeoRequesting] = useState(false);
+  const [geoWatching, setGeoWatching] = useState(false);
   const geocodeKey = geo && geo.accuracyMeters < 50 ? `${geo.lat.toFixed(4)},${geo.lng.toFixed(4)}` : null;
 
   const refreshPermissions = useCallback(async () => {
     setPermissions(await getPermissionSnapshot());
   }, []);
 
+  const startGps = useCallback(async () => {
+    if (geoRequesting) return;
+    setGeoRequesting(true);
+    try {
+      setGeoError(null);
+      const fix = await getCurrentGeo();
+      setGeo(fix);
+      setGeoWatching(true);
+      await refreshPermissions();
+    } catch (error) {
+      if (isGeoPermissionDenied(error)) {
+        setGeo(null);
+        setGeoWatching(false);
+      }
+      setGeoError(geoErrorMessage(error));
+      await refreshPermissions();
+    } finally {
+      setGeoRequesting(false);
+    }
+  }, [geoRequesting, refreshPermissions]);
+
   const start = useCallback(async () => {
     setCameraError(null);
+    void startGps();
     await refreshPermissions();
     try {
       if (!videoRef.current) throw new Error('Camera preview is not ready.');
@@ -47,33 +70,30 @@ export default function Capture() {
       setCameraError(cameraErrorMessage(error));
       await refreshPermissions();
     }
-  }, [refreshPermissions]);
-
-  const retryGeo = useCallback(() => {
-    setGeoError(null);
-    setGeoRetry((value) => value + 1);
-    void refreshPermissions();
-  }, [refreshPermissions]);
+  }, [refreshPermissions, startGps]);
 
   useEffect(() => {
     void refreshPermissions();
   }, [refreshPermissions]);
 
   useEffect(() => {
-    if (!started) return;
+    if (!started || !geoWatching) return;
     const stopWatching = watchGeo(
       (fix) => {
         setGeo(fix);
         setGeoError(null);
       },
       (error) => {
-        if ('code' in error && error.code === error.PERMISSION_DENIED) setGeo(null);
+        if ('code' in error && error.code === error.PERMISSION_DENIED) {
+          setGeo(null);
+          setGeoWatching(false);
+        }
         setGeoError(geoErrorMessage(error));
         void refreshPermissions();
       }
     );
     return stopWatching;
-  }, [geoRetry, refreshPermissions, started]);
+  }, [geoWatching, refreshPermissions, started]);
 
   useEffect(() => {
     if (!geocodeKey) {
@@ -90,15 +110,11 @@ export default function Capture() {
   useEffect(() => {
     const onVisibilityChange = () => {
       if (document.visibilityState !== 'visible' || !started) return;
-      if (!streamIsLive(streamRef.current)) {
-        void start();
-      } else {
-        retryGeo();
-      }
+      if (!streamIsLive(streamRef.current)) void start();
     };
     document.addEventListener('visibilitychange', onVisibilityChange);
     return () => document.removeEventListener('visibilitychange', onVisibilityChange);
-  }, [retryGeo, start, started]);
+  }, [start, started]);
 
   useEffect(() => () => stopCamera(streamRef.current), []);
 
@@ -110,7 +126,7 @@ export default function Capture() {
       if (!videoRef.current) throw new Error('Camera preview is not ready.');
       const timestamp = Date.now();
       const canvas = captureFrame(videoRef.current);
-      drawWatermark(canvas, timestamp, geo, placeName);
+      drawWatermark(canvas, timestamp, geo, placeName, note);
       const watermarked = await canvasToJpeg(canvas, 0.92);
       const image = geo ? await injectGpsExif(watermarked, geo) : watermarked;
       const thumbnail = await createThumbnail(canvas);
@@ -140,7 +156,9 @@ export default function Capture() {
             {placeName ? (
               <span className="place-chip">{placeName}</span>
             ) : geoError ? (
-              <button className="place-chip muted geo-retry-chip" type="button" onClick={retryGeo} title={geoError}>Retry GPS</button>
+              <button className="place-chip muted geo-retry-chip" type="button" onClick={startGps} disabled={geoRequesting}>{geoError} - Retry GPS</button>
+            ) : !geo ? (
+              <button className="place-chip muted geo-retry-chip" type="button" onClick={startGps} disabled={geoRequesting}>{geoRequesting ? 'Starting GPS...' : 'Start GPS'}</button>
             ) : null}
           </div>
           {cameraError && (

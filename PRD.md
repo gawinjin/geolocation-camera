@@ -9,7 +9,7 @@ A browser-based camera utility that captures photos with embedded location, time
 ## 2. Goals
 
 - Capture a photo using the phone's rear camera from a website (no install).
-- Burn a visual watermark into the image containing time, GPS coordinates, and place name.
+- Burn a visual watermark into the image containing time, GPS coordinates, place name, and the note typed before capture.
 - Write GPS metadata into the JPEG EXIF so other apps recognize the location.
 - Allow a short note per photo.
 - Save photos locally (IndexedDB) and auto-download to device storage on capture.
@@ -50,7 +50,7 @@ The user trusts themselves. There is no adversary in the threat model.
 1. User sees live preview with an overlay showing current time and GPS accuracy.
 2. User optionally types a note before capture.
 3. User taps the shutter.
-4. App freezes the frame, draws the watermark, encodes JPEG, injects GPS EXIF.
+4. App freezes the frame, draws the watermark including the pre-capture note when present, encodes JPEG, injects GPS EXIF.
 5. App writes the result to IndexedDB and triggers a silent download.
 6. Browser's native "downloaded" indicator appears (outside app control).
 7. App returns to live preview, ready for the next shot.
@@ -65,7 +65,7 @@ The user trusts themselves. There is no adversary in the threat model.
 
 1. Full-size image preview.
 2. Metadata shown: timestamp, coordinates, place name, accuracy.
-3. Note is editable; changes persist to IndexedDB (not re-downloaded).
+3. Note is editable; changes persist to IndexedDB only and do not alter the already downloaded image.
 4. Actions: re-download, delete.
 
 ### 5.5 Settings
@@ -109,7 +109,8 @@ The user trusts themselves. There is no adversary in the threat model.
   1. `YYYY-MM-DD  HH:MM:SS` (local time, 24h)
   2. `<lat> N/S, <lng> E/W  (+/- <accuracy>m)`
   3. `<place name>`
-- Note is NOT drawn on watermark (stays in data record only).
+  4. `Note: <note text>` when the note typed before capture is non-empty.
+- Detail-page note edits update local app storage only; they do not redraw or re-download the image.
 
 ### 6.5 EXIF GPS
 

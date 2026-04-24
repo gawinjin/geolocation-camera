@@ -9,6 +9,8 @@ vite.config.d.ts
 .chrome-*/
 smoke-*.html
 smoke-*.png
+test*.jpeg
+test*.jpg
 
 NEXT_AGENT_INSTRUCTIONS.md
 RESUME.md

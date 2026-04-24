@@ -1,15 +1,19 @@
 import type { GeoFix } from '../types';
 import { formatCoords, formatLocalTimestamp } from './format';
 
-export function drawWatermark(canvas: HTMLCanvasElement, timestamp: number, geo: GeoFix | null, placeName: string | null): void {
+export function drawWatermark(canvas: HTMLCanvasElement, timestamp: number, geo: GeoFix | null, placeName: string | null, note: string): void {
   const ctx = canvas.getContext('2d');
   if (!ctx) throw new Error('Canvas is not available.');
   const width = canvas.width;
   const height = canvas.height;
   const lines = [formatLocalTimestamp(timestamp)];
+  const cleanNote = note.trim();
   if (geo) lines.push(`${formatCoords(geo)}  (+/- ${Math.round(geo.accuracyMeters)}m)`);
   if (placeName) lines.push(placeName);
-  const stripHeight = Math.min(Math.round(height * 0.15), 180);
+  if (cleanNote) lines.push(`Note: ${cleanNote}`);
+  const stripRatio = cleanNote ? 0.22 : 0.15;
+  const maxStripHeight = cleanNote ? 260 : 180;
+  const stripHeight = Math.min(Math.round(height * stripRatio), maxStripHeight);
   const padding = Math.max(14, Math.round(stripHeight * 0.12));
   const lineHeight = (stripHeight - padding * 2) / lines.length;
   const fontSize = Math.max(18, Math.min(44, Math.round(lineHeight * 0.68)));

@@ -7,12 +7,12 @@ It runs as a static website. Open it on a phone, tap **Start camera**, take a ph
 ## What It Does
 
 - Uses the phone camera from the browser, with rear-camera preference.
-- Adds a visual watermark with local time, GPS coordinates, accuracy, and place name when available.
+- Adds a visual watermark with local time, GPS coordinates, accuracy, place name, and the note typed before capture when available.
 - Writes GPS EXIF metadata into captured JPEGs when a GPS fix exists.
 - Allows capture without GPS, so the camera still works when location is denied or unavailable.
 - Stores captures locally in IndexedDB for gallery/detail viewing.
 - Auto-downloads each captured JPEG and keeps a manual download fallback.
-- Lets you edit notes per capture without burning notes into the image.
+- Burns the note typed before shutter into the downloaded photo, while later note edits stay local to the gallery/detail record.
 
 ## Phone Use
 
@@ -103,6 +103,8 @@ Test on a real phone over HTTPS:
 - Geolocation denied
 - Capture with GPS fix
 - Capture without GPS fix
+- Capture with a note burned into the downloaded photo
+- Capture without a note and no note line in the watermark
 - Download fallback after capture
 - Gallery thumbnail rendering
 - Detail metadata rendering
