@@ -6,30 +6,48 @@ export function drawWatermark(canvas: HTMLCanvasElement, timestamp: number, geo:
   if (!ctx) throw new Error('Canvas is not available.');
   const width = canvas.width;
   const height = canvas.height;
-  const lines = [formatLocalTimestamp(timestamp)];
   const cleanNote = note.trim();
-  if (geo) lines.push(`${formatCoords(geo)}  (+/- ${Math.round(geo.accuracyMeters)}m)`);
-  if (placeName) lines.push(placeName);
-  if (cleanNote) lines.push(`Note: ${cleanNote}`);
-  const stripRatio = cleanNote ? 0.22 : 0.15;
-  const maxStripHeight = cleanNote ? 260 : 180;
-  const stripHeight = Math.min(Math.round(height * stripRatio), maxStripHeight);
-  const padding = Math.max(14, Math.round(stripHeight * 0.12));
-  const lineHeight = (stripHeight - padding * 2) / lines.length;
-  const fontSize = Math.max(18, Math.min(44, Math.round(lineHeight * 0.68)));
+  const timestampLine = formatLocalTimestamp(timestamp);
+  const geoLine = geo ? `${formatCoords(geo)}  (+/- ${Math.round(geo.accuracyMeters)}m)` : '';
+  const detailLines = [placeName, cleanNote ? `Note: ${cleanNote}` : null].filter(Boolean) as string[];
+  const primaryFontSize = Math.max(34, Math.min(64, Math.round(width / 28)));
+  const detailFontSize = Math.max(30, Math.round(primaryFontSize * 0.88));
+  const padding = Math.max(24, Math.round(width * 0.02));
+  const rowGap = Math.max(8, Math.round(primaryFontSize * 0.22));
+  const primaryLineHeight = Math.round(primaryFontSize * 1.18);
+  const detailLineHeight = Math.round(detailFontSize * 1.18);
+  const neededHeight = padding * 2 + primaryLineHeight + detailLines.length * detailLineHeight + Math.max(0, detailLines.length) * rowGap;
+  const stripHeight = Math.max(neededHeight, Math.min(Math.round(height * (cleanNote ? 0.24 : 0.18)), cleanNote ? 360 : 300));
+  const top = height - stripHeight;
   ctx.fillStyle = 'rgba(0, 0, 0, 0.55)';
-  ctx.fillRect(0, height - stripHeight, width, stripHeight);
-  ctx.font = `${fontSize}px -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif`;
+  ctx.fillRect(0, top, width, stripHeight);
   ctx.textBaseline = 'top';
-  ctx.lineWidth = Math.max(1, Math.round(fontSize / 18));
-  ctx.strokeStyle = 'rgba(0, 0, 0, 0.85)';
-  ctx.fillStyle = '#fff';
-  lines.forEach((line, index) => {
-    const y = height - stripHeight + padding + index * lineHeight;
-    const trimmed = fitText(ctx, line, width - padding * 2);
-    ctx.strokeText(trimmed, padding, y);
-    ctx.fillText(trimmed, padding, y);
+
+  ctx.font = font(primaryFontSize);
+  const columnGap = Math.max(24, Math.round(width * 0.04));
+  const columnWidth = geoLine ? (width - padding * 2 - columnGap) / 2 : width - padding * 2;
+  drawText(ctx, timestampLine, padding, top + padding, columnWidth, 'left', primaryFontSize);
+  if (geoLine) drawText(ctx, geoLine, width - padding, top + padding, columnWidth, 'right', primaryFontSize);
+
+  ctx.font = font(detailFontSize);
+  detailLines.forEach((line, index) => {
+    const y = top + padding + primaryLineHeight + rowGap + index * detailLineHeight;
+    drawText(ctx, line, padding, y, width - padding * 2, 'left', detailFontSize);
   });
+}
+
+function font(size: number): string {
+  return `700 ${size}px -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif`;
+}
+
+function drawText(ctx: CanvasRenderingContext2D, text: string, x: number, y: number, maxWidth: number, align: CanvasTextAlign, fontSize: number): void {
+  const trimmed = fitText(ctx, text, maxWidth);
+  ctx.textAlign = align;
+  ctx.lineWidth = Math.max(2, Math.round(fontSize / 14));
+  ctx.strokeStyle = 'rgba(0, 0, 0, 0.9)';
+  ctx.fillStyle = '#fff';
+  ctx.strokeText(trimmed, x, y);
+  ctx.fillText(trimmed, x, y);
 }
 
 function fitText(ctx: CanvasRenderingContext2D, text: string, maxWidth: number): string {
